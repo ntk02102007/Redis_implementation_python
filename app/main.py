@@ -2,8 +2,7 @@ import socket
 import threading
 
 
-def handle_client(connection, address):
-    print(f"Connected to {address}")
+def handle_client(connection):
     try:
         while True:
             data = connection.recv(1024)
@@ -12,7 +11,6 @@ def handle_client(connection, address):
             connection.sendall(b"+PONG\r\n")
     finally:
         connection.close()
-        print(f"Disconnected from {address}")
 
 
 def main():
@@ -24,7 +22,7 @@ def main():
         connection, address = server_socket.accept()  # accept MANY clients
         thread = threading.Thread(
             target=handle_client,
-            args=(connection, address),
+            args=(connection),
             daemon=True
         )
         thread.start()
