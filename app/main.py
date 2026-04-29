@@ -3,6 +3,22 @@ import threading
 import time
 
 
+def get_value_type(value):
+    """Get Redis type name for a Python value."""
+    if isinstance(value, str):
+        return 'string'
+    elif isinstance(value, list):
+        return 'list'
+    elif isinstance(value, set):
+        return 'set'
+    elif isinstance(value, dict):
+        return 'hash'
+    elif isinstance(value, tuple):
+        return 'zset'
+    else:
+        return 'string'
+
+
 def handle_client(connection, address):
     print(f"Connected to {address}")
     user_data = dict()
@@ -42,16 +58,17 @@ def handle_client(connection, address):
                     else:
                         connection.sendall(f"${len(value)}\r\n{value}\r\n".encode())
             elif command == 'TYPE':
-                key = parts[4]    
+                key = parts[4]
                 if key not in user_data:
-                    connection.sendall(b"$-1\r\n")   
+                    connection.sendall(b"+none\r\n")
                 else:
                     value, expiry = user_data[key]
                     if expiry is not None and time.time() > expiry:
                         del user_data[key]
-                        connection.sendall(b"$-1\r\n")
+                        connection.sendall(b"+none\r\n")
                     else:
-                        connection.sendall(f"+{type(value)}\r\n".encode())
+                        value_type = get_value_type(value)
+                        connection.sendall(f"+{value_type}\r\n".encode())
 
     finally:
         connection.close()
