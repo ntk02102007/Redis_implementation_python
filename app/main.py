@@ -41,6 +41,18 @@ def handle_client(connection, address):
                         connection.sendall(b"$-1\r\n")
                     else:
                         connection.sendall(f"${len(value)}\r\n{value}\r\n".encode())
+            elif command == 'TYPE':
+                key = parts[4]    
+                if key not in user_data:
+                    connection.sendall(b"$-1\r\n")   
+                else:
+                    value, expiry = user_data[key]
+                    if expiry is not None and time.time() > expiry:
+                        del user_data[key]
+                        connection.sendall(b"$-1\r\n")
+                    else:
+                        connection.sendall(f"+{type(value)}\r\n".encode())
+
     finally:
         connection.close()
         print(f"Disconnected from {address}")
