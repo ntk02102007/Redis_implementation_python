@@ -4,6 +4,7 @@ import threading
 
 def handle_client(connection, address):
     print(f"Connected to {address}")
+    user_data = dict()
     try:
         while True:
             data = connection.recv(1024).decode()
@@ -16,6 +17,18 @@ def handle_client(connection, address):
             elif command == 'ECHO':
                 message = parts[4]
                 connection.sendall(f"${len(message)}\r\n{message}\r\n".encode())
+            elif command == 'SET':
+                key = parts[4]
+                value = parts[6]
+                user_data[key] = value
+                connection.sendall(b'+OK\r\n')
+            elif command == 'GET':
+                key = parts[4]
+                value = user_data[key]
+                if value:
+                    connection.sendall(f"${len(value)}\r\n{value}\r\n".encode())
+                else:
+                    connection.sendall(f"$-1\r\n".encode())
     finally:
         connection.close()
         print(f"Disconnected from {address}")
