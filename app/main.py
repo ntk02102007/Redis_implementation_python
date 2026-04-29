@@ -3,9 +3,15 @@ import threading
 import time
 
 
+class Stream:
+    def __init__(self):
+        self.entries = []  # list of (id, [(field, value), ...])
+
+
 def get_value_type(value):
-    """Get Redis type name for a Python value."""
-    if isinstance(value, str):
+    if isinstance(value, Stream):
+        return 'stream'
+    elif isinstance(value, str):
         return 'string'
     elif isinstance(value, list):
         return 'list'
@@ -69,6 +75,22 @@ def handle_client(connection, address):
                     else:
                         value_type = get_value_type(value)
                         connection.sendall(f"+{value_type}\r\n".encode())
+            elif command == 'XADD':
+                key = parts[4]
+                entry_id = parts[6]
+                field_values = []
+                i = 8
+                while i < len(parts) and parts[i]:
+                    if i + 2 < len(parts):
+                        field_values.append((parts[i], parts[i + 2]))
+                    i += 4
+                if key not in user_data or not isinstance(user_data[key][0], Stream):
+                    stream = Stream()
+                    user_data[key] = (stream, None)
+                else:
+                    stream = user_data[key][0]
+                stream.entries.append((entry_id, field_values))
+                connection.sendall(f"${len(entry_id)}\r\n{entry_id}\r\n".encode())
 
     finally:
         connection.close()
