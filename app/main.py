@@ -1,5 +1,6 @@
 import socket
 import threading
+import time
 
 
 def handle_client(connection, address):
@@ -20,15 +21,26 @@ def handle_client(connection, address):
             elif command == 'SET':
                 key = parts[4]
                 value = parts[6]
-                user_data[key] = value
+                expiry = None
+                if len(parts) > 8:
+                    option = parts[8].upper()
+                    if option == 'EX':
+                        expiry = time.time() + int(parts[10])
+                    elif option == 'PX':
+                        expiry = time.time() + int(parts[10]) / 1000
+                user_data[key] = (value, expiry)
                 connection.sendall(b'+OK\r\n')
             elif command == 'GET':
                 key = parts[4]
-                value = user_data[key]
-                if value:
-                    connection.sendall(f"${len(value)}\r\n{value}\r\n".encode())
+                if key not in user_data:
+                    connection.sendall(b"$-1\r\n")
                 else:
-                    connection.sendall(f"$-1\r\n".encode())
+                    value, expiry = user_data[key]
+                    if expiry is not None and time.time() > expiry:
+                        del user_data[key]
+                        connection.sendall(b"$-1\r\n")
+                    else:
+                        connection.sendall(f"${len(value)}\r\n{value}\r\n".encode())
     finally:
         connection.close()
         print(f"Disconnected from {address}")
