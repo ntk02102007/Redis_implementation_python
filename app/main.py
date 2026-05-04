@@ -172,10 +172,7 @@ def handle_xrange(connection, parts, user_data):
 
     connection.sendall(response.encode())
 
-def handle_xread(connection, parts, user_data):
-    # XREAD STREAMS <key1> [key2...] <id1> [id2...]
-    # parts[0] = '*N' where N = total args (XREAD + STREAMS + keys + ids)
-    # actual values at even indices: parts[2]=XREAD, parts[4]=STREAMS, parts[6]=key1...
+def handle_xread_streams(connection, parts, user_data):
     num_args = int(parts[0][1:])
     num_streams = (num_args - 2) // 2  # subtract XREAD and STREAMS
 
@@ -211,6 +208,58 @@ def handle_xread(connection, parts, user_data):
 
     connection.sendall(response.encode())
 
+def handle_xread_block(connection, parts, user_data):
+    # XREAD BLOCK <ms> STREAMS <key1> [key2...] <id1> [id2...]
+    timeout_ms = int(parts[6])
+    num_args = int(parts[0][1:])
+    num_streams = (num_args - 4) // 2  # subtract XREAD, BLOCK, ms, STREAMS
+
+    keys = [parts[10 + i * 2] for i in range(num_streams)]
+    start_ids = [parts[10 + num_streams * 2 + i * 2] for i in range(num_streams)]
+
+    deadline = time.time() + timeout_ms / 1000 if timeout_ms > 0 else None
+
+    while True:
+        results = []
+        for key, start_id in zip(keys, start_ids):
+            if key not in user_data:
+                continue
+            stream = user_data[key][0]
+            start_tuple = parse_stream_id(start_id)
+            matching = [
+                (eid, fv) for eid, fv in stream.entries
+                if (int(eid.split('-')[0]), int(eid.split('-')[1])) > start_tuple
+            ]
+            if matching:
+                results.append((key, matching))
+
+        if results:
+            response = f"*{len(results)}\r\n"
+            for key, matching in results:
+                response += f"*2\r\n${len(key)}\r\n{key}\r\n"
+                response += f"*{len(matching)}\r\n"
+                for entry_id, field_values in matching:
+                    response += f"*2\r\n${len(entry_id)}\r\n{entry_id}\r\n"
+                    response += f"*{len(field_values) * 2}\r\n"
+                    for field, value in field_values:
+                        response += f"${len(field)}\r\n{field}\r\n${len(value)}\r\n{value}\r\n"
+            connection.sendall(response.encode())
+            return
+
+        if deadline is not None and time.time() >= deadline:
+            connection.sendall(b"*-1\r\n")
+            return
+
+        time.sleep(0.05)
+
+
+def handle_xread(connection, parts, user_data):
+    operation = parts[4]
+    if operation == 'STREAMS':
+        handle_xread_streams(connection, parts, user_data)
+    elif operation == 'BLOCK':
+        handle_xread_block(connection, parts, user_data)
+
 
 
 
@@ -226,9 +275,8 @@ COMMAND_HANDLERS = {
 }
 
 
-def handle_client(connection, address):
+def handle_client(connection, address, user_data):
     print(f"Connected to {address}")
-    user_data = dict()
     try:
         while True:
             data = connection.recv(1024).decode()
@@ -247,11 +295,12 @@ def handle_client(connection, address):
 def main():
     print("Server starting...")
     server_socket = socket.create_server(("localhost", 6379))
+    user_data = {}
     while True:
         connection, address = server_socket.accept()
         thread = threading.Thread(
             target=handle_client,
-            args=(connection, address),
+            args=(connection, address, user_data),
             daemon=True
         )
         thread.start()
