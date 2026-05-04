@@ -105,7 +105,7 @@ def handle_xadd(connection, parts, user_data):
         last_ms, last_seq = 0, 0
 
     if ms < last_ms or (ms == last_ms and seq <= last_seq):
-        if last_ms == 0 and last_seq == 0:
+        if ms == 0 and seq == 0:
             connection.sendall(b"-ERR The ID specified in XADD must be greater than 0-0\r\n")
         else:
             connection.sendall(b"-ERR The ID specified in XADD is equal or smaller than the target stream top item\r\n")
