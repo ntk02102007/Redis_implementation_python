@@ -254,7 +254,7 @@ def handle_xread_block(connection, parts, user_data):
 
 
 def handle_xread(connection, parts, user_data):
-    operation = parts[4]
+    operation = parts[4].upper()
     if operation == 'STREAMS':
         handle_xread_streams(connection, parts, user_data)
     elif operation == 'BLOCK':
