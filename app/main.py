@@ -314,14 +314,70 @@ def notify_watchers(key, user_data):
         state['dirty'] = True
 
 
+def clear_watches(conn_state, user_data):
+    for key in conn_state['watched_keys']:
+        watchers = user_data['__watchers__'].get(key, [])
+        if conn_state in watchers:
+            watchers.remove(conn_state)
+    conn_state['watched_keys'] = set()
+    conn_state['dirty'] = False
+
+
+def on_multi(connection, conn_state):
+    if conn_state['in_transaction']:
+        connection.sendall(b"-ERR MULTI calls can not be nested\r\n")
+    else:
+        conn_state['in_transaction'] = True
+        connection.sendall(b'+OK\r\n')
+
+
+def on_unwatch(connection, conn_state, user_data):
+    clear_watches(conn_state, user_data)
+    connection.sendall(b'+OK\r\n')
+
+
+def on_watch(connection, parts, conn_state, user_data):
+    if conn_state['in_transaction']:
+        connection.sendall(b"-ERR WATCH inside MULTI is not allowed\r\n")
+    else:
+        key = parts[4]
+        conn_state['watched_keys'].add(key)
+        user_data['__watchers__'].setdefault(key, []).append(conn_state)
+        connection.sendall(b'+OK\r\n')
+
+
+def on_exec(connection, conn_state, user_data):
+    if not conn_state['in_transaction']:
+        connection.sendall(b"-ERR EXEC without MULTI\r\n")
+        return
+    if conn_state['dirty']:
+        connection.sendall(b"*-1\r\n")
+    else:
+        connection.sendall(f'*{len(conn_state["queue"])}\r\n'.encode())
+        for q_parts in conn_state['queue']:
+            q_command = q_parts[2].upper()
+            q_handler = COMMAND_HANDLERS.get(q_command)
+            if q_handler:
+                q_handler(connection, q_parts, user_data)
+            if q_command in WRITE_COMMANDS:
+                notify_watchers(q_parts[4], user_data)
+    conn_state['in_transaction'] = False
+    conn_state['queue'] = []
+    clear_watches(conn_state, user_data)
+
+
+def on_discard(connection, conn_state):
+    if not conn_state['in_transaction']:
+        connection.sendall(b"-ERR DISCARD without MULTI\r\n")
+    else:
+        conn_state['in_transaction'] = False
+        conn_state['queue'] = []
+        connection.sendall(b'+OK\r\n')
+
+
 def handle_client(connection, address, user_data):
     print(f"Connected to {address}")
-    conn_state = {
-        'in_transaction': False,
-        'queue': [],
-        'watched_keys': set(),
-        'dirty': False,
-    }
+    conn_state = {'in_transaction': False, 'queue': [], 'watched_keys': set(), 'dirty': False}
     try:
         while True:
             data = connection.recv(1024).decode()
@@ -331,77 +387,24 @@ def handle_client(connection, address, user_data):
             command = parts[2].upper()
 
             if command == 'MULTI':
-                if conn_state['in_transaction']:
-                    connection.sendall(b"-ERR MULTI calls can not be nested\r\n")
-                else:
-                    conn_state['in_transaction'] = True
-                    connection.sendall(b'+OK\r\n')
-                continue
-            if command == 'UNWATCH':
-                connection.sendall(b'+OK\r\n')
-                conn_state['dirty'] = False
-                for key in conn_state['watched_keys']:
-                    watchers = user_data['__watchers__'].get(key, [])
-                    if conn_state in watchers:
-                        watchers.remove(conn_state)
-                conn_state['watched_keys'] = set()
-                continue
-            if command == 'WATCH':
-                if conn_state['in_transaction']:
-                    connection.sendall(b"-ERR WATCH inside MULTI is not allowed\r\n")
-                else:
-                    key = parts[4]
-                    conn_state['watched_keys'].add(key)
-                    user_data['__watchers__'].setdefault(key, []).append(conn_state)
-                    connection.sendall(b'+OK\r\n')
-                continue
-
-            if command == 'EXEC':
-                if not conn_state['in_transaction']:
-                    connection.sendall(b"-ERR EXEC without MULTI\r\n")
-                elif conn_state['dirty']:
-                    connection.sendall(b"*-1\r\n")
-                    conn_state['in_transaction'] = False
-                    conn_state['queue'] = []
-                else:
-                    connection.sendall(f'*{len(conn_state["queue"])}\r\n'.encode())
-                    for q_parts in conn_state['queue']:
-                        q_command = q_parts[2].upper()
-                        q_handler = COMMAND_HANDLERS.get(q_command)
-                        if q_handler:
-                            q_handler(connection, q_parts, user_data)
-                        if q_command in WRITE_COMMANDS:
-                            notify_watchers(q_parts[4], user_data)
-                    conn_state['in_transaction'] = False
-                    conn_state['queue'] = []
-                # Clean up watches regardless of outcome
-                for key in conn_state['watched_keys']:
-                    watchers = user_data['__watchers__'].get(key, [])
-                    if conn_state in watchers:
-                        watchers.remove(conn_state)
-                conn_state['watched_keys'] = set()
-                conn_state['dirty'] = False
-                continue
-
-            if command == 'DISCARD':
-                if not conn_state['in_transaction']:
-                    connection.sendall(b"-ERR DISCARD without MULTI\r\n")
-                else:
-                    conn_state['in_transaction'] = False
-                    conn_state['queue'] = []
-                    connection.sendall(b'+OK\r\n')
-                continue
-
-            if conn_state['in_transaction']:
+                on_multi(connection, conn_state)
+            elif command == 'UNWATCH':
+                on_unwatch(connection, conn_state, user_data)
+            elif command == 'WATCH':
+                on_watch(connection, parts, conn_state, user_data)
+            elif command == 'EXEC':
+                on_exec(connection, conn_state, user_data)
+            elif command == 'DISCARD':
+                on_discard(connection, conn_state)
+            elif conn_state['in_transaction']:
                 conn_state['queue'].append(parts)
                 connection.sendall(b'+QUEUED\r\n')
-                continue
-
-            handler = COMMAND_HANDLERS.get(command)
-            if handler:
-                handler(connection, parts, user_data)
-            if command in WRITE_COMMANDS: 
-                notify_watchers(parts[4], user_data)
+            else:
+                handler = COMMAND_HANDLERS.get(command)
+                if handler:
+                    handler(connection, parts, user_data)
+                if command in WRITE_COMMANDS:
+                    notify_watchers(parts[4], user_data)
     finally:
         connection.close()
         print(f"Disconnected from {address}")
