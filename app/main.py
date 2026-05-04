@@ -91,13 +91,16 @@ def handle_xadd(connection, parts, user_data):
             field_values.append((parts[i], parts[i + 2]))
         i += 4
 
-    ms_str, seq_str = entry_id.split('-')
-
     if key in user_data and user_data[key][0].entries:
         last_id = user_data[key][0].entries[-1][0]
         last_ms, last_seq = int(last_id.split('-')[0]), int(last_id.split('-')[1])
     else:
         last_ms, last_seq = 0, 0
+
+    if entry_id == '*':
+        ms_str, seq_str = '*', '*'
+    else:
+        ms_str, seq_str = entry_id.split('-')
 
     if ms_str == '*':
         ms = int(time.time() * 1000)
