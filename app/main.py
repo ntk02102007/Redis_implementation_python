@@ -276,7 +276,8 @@ def handle_xread(connection, parts, user_data):
 def handle_incr(connection, parts, user_data):
     key = parts[4]
     value, expiry = user_data[key]
-    user_data[key] = (value + 1, expiry)
+    value = str(int(value) + 1)
+    user_data[key] = (value , expiry)
     connection.sendall(f':{value + 1}\r\n'.encode())
 
 COMMAND_HANDLERS = {
