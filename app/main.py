@@ -327,6 +327,7 @@ COMMAND_HANDLERS = {
     'XREAD': handle_xread,
     'INCR': handle_incr,
     'MULTI': handle_multi,
+    'EXEC': handle_exec,
 }
 
 
