@@ -321,6 +321,8 @@ def handle_exec(connection, parts, user_data):
 
 def handle_discard(connection, parts, user_data):
     connection.sendall(b"-ERR DISCARD without MULTI\r\n")
+def handle_watch(connection, parts, user_data):
+    connection.sendall(b'+OK\r\n')
 COMMAND_HANDLERS = {
     'PING': handle_ping,
     'ECHO': handle_echo,
@@ -334,7 +336,7 @@ COMMAND_HANDLERS = {
     'MULTI': handle_multi,
     'EXEC': handle_exec,
     'DISCARD': handle_discard,
-
+    'WATCH': handle_watch,
 }
 
 
