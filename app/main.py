@@ -92,15 +92,25 @@ def handle_xadd(connection, parts, user_data):
         i += 4
 
     ms_str, seq_str = entry_id.split('-')
-    ms = int(ms_str)
 
     if key in user_data and user_data[key][0].entries:
         last_id = user_data[key][0].entries[-1][0]
         last_ms, last_seq = int(last_id.split('-')[0]), int(last_id.split('-')[1])
     else:
         last_ms, last_seq = 0, 0
+    timestamp = time.time()
 
-    if seq_str == '*':
+    if ms_str == '*':
+        if timestamp < last_ms:
+            connection.sendall(b"-ERR The ID specified in XADD is equal or smaller than the target stream top item\r\n")
+            return
+        elif timestamp == last_ms:
+            seq = last_seq + 1
+        else:
+            seq = 0
+        entry_id = f"{timestamp}-{seq}"
+    elif seq_str == '*':
+        ms = int(ms_str)
         if ms < last_ms:
             connection.sendall(b"-ERR The ID specified in XADD is equal or smaller than the target stream top item\r\n")
             return
