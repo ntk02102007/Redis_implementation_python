@@ -293,36 +293,6 @@ def handle_incr(connection, parts, user_data):
     user_data[key] = (str(new_value), expiry)
     connection.sendall(f':{new_value}\r\n'.encode())
 
-def handle_multi(connection, parts, user_data):
-    connection.sendall(b'+OK\r\n')
-    q = []
-    while True:
-        data = connection.recv(1024).decode()
-        parts = data.split('\r\n')
-        command = parts[2].upper()
-        if command == 'EXEC':
-            break
-        if command == 'DISCARD':
-            q = []
-            connection.sendall(b'+OK\r\n')
-            return
-        q.append(parts)
-        connection.sendall(b'+QUEUED\r\n')
-    connection.sendall(f'*{len(q)}\r\n'.encode())
-    for parts in q:
-        command = parts[2].upper()
-        handler = COMMAND_HANDLERS.get(command)
-        if handler:
-            handler(connection, parts, user_data)
-
-
-def handle_exec(connection, parts, user_data):
-    connection.sendall(b"-ERR EXEC without MULTI\r\n")
-
-def handle_discard(connection, parts, user_data):
-    connection.sendall(b"-ERR DISCARD without MULTI\r\n")
-def handle_watch(connection, parts, user_data):
-    connection.sendall(b'+OK\r\n')
 COMMAND_HANDLERS = {
     'PING': handle_ping,
     'ECHO': handle_echo,
@@ -333,15 +303,16 @@ COMMAND_HANDLERS = {
     'XRANGE': handle_xrange,
     'XREAD': handle_xread,
     'INCR': handle_incr,
-    'MULTI': handle_multi,
-    'EXEC': handle_exec,
-    'DISCARD': handle_discard,
-    'WATCH': handle_watch,
 }
 
 
 def handle_client(connection, address, user_data):
     print(f"Connected to {address}")
+    conn_state = {
+        'in_transaction': False,
+        'queue': [],
+        'watched_keys': set(),
+    }
     try:
         while True:
             data = connection.recv(1024).decode()
@@ -349,6 +320,50 @@ def handle_client(connection, address, user_data):
                 break
             parts = data.split('\r\n')
             command = parts[2].upper()
+
+            if command == 'MULTI':
+                if conn_state['in_transaction']:
+                    connection.sendall(b"-ERR MULTI calls can not be nested\r\n")
+                else:
+                    conn_state['in_transaction'] = True
+                    connection.sendall(b'+OK\r\n')
+                continue
+
+            if command == 'WATCH':
+                if conn_state['in_transaction']:
+                    connection.sendall(b"-ERR WATCH inside MULTI is not allowed\r\n")
+                else:
+                    conn_state['watched_keys'].add(parts[4])
+                    connection.sendall(b'+OK\r\n')
+                continue
+
+            if command == 'EXEC':
+                if not conn_state['in_transaction']:
+                    connection.sendall(b"-ERR EXEC without MULTI\r\n")
+                else:
+                    connection.sendall(f'*{len(conn_state["queue"])}\r\n'.encode())
+                    for q_parts in conn_state['queue']:
+                        q_handler = COMMAND_HANDLERS.get(q_parts[2].upper())
+                        if q_handler:
+                            q_handler(connection, q_parts, user_data)
+                    conn_state['in_transaction'] = False
+                    conn_state['queue'] = []
+                continue
+
+            if command == 'DISCARD':
+                if not conn_state['in_transaction']:
+                    connection.sendall(b"-ERR DISCARD without MULTI\r\n")
+                else:
+                    conn_state['in_transaction'] = False
+                    conn_state['queue'] = []
+                    connection.sendall(b'+OK\r\n')
+                continue
+
+            if conn_state['in_transaction']:
+                conn_state['queue'].append(parts)
+                connection.sendall(b'+QUEUED\r\n')
+                continue
+
             handler = COMMAND_HANDLERS.get(command)
             if handler:
                 handler(connection, parts, user_data)
