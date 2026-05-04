@@ -273,7 +273,11 @@ def handle_xread(connection, parts, user_data):
         handle_xread_block(connection, parts, user_data)
 
 
-
+def handle_incr(connection, parts, user_data):
+    key = parts[4]
+    value, expiry = user_data[key]
+    user_data[key] = (value + 1, expiry)
+    connection.sendall(f':{value + 1}\r\n'.encode())
 
 COMMAND_HANDLERS = {
     'PING': handle_ping,
@@ -284,6 +288,7 @@ COMMAND_HANDLERS = {
     'XADD': handle_xadd,
     'XRANGE': handle_xrange,
     'XREAD': handle_xread,
+    'INCR': handle_incr,
 }
 
 
