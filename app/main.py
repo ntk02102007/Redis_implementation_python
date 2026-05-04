@@ -301,16 +301,20 @@ def handle_multi(connection, parts, user_data):
         parts = data.split('\r\n')
         command = parts[2].upper()
         if command == 'EXEC':
-            connection.sendall(b'+OK\r\n')
             break
         q.append(parts)
         connection.sendall(b'+QUEUED\r\n')
+    connection.sendall(f'*{len(q)}\r\n'.encode())
     for parts in q:
         command = parts[2].upper()
         handler = COMMAND_HANDLERS.get(command)
         if handler:
             handler(connection, parts, user_data)
-    
+
+
+def handle_exec(connection, _parts, _user_data):
+    connection.sendall(b"-ERR EXEC without MULTI\r\n")
+
 
 COMMAND_HANDLERS = {
     'PING': handle_ping,
