@@ -77,17 +77,36 @@ def handle_type(connection, parts, user_data):
 def handle_xadd(connection, parts, user_data):
     key = parts[4]
     entry_id = parts[6]
+
+    if key in user_data and not isinstance(user_data[key][0], Stream):
+        connection.sendall(b"-WRONGTYPE Operation against a key holding the wrong kind of value\r\n")
+        return
+
     field_values = []
     i = 8
     while i < len(parts) and parts[i]:
         if i + 2 < len(parts):
             field_values.append((parts[i], parts[i + 2]))
         i += 4
-    if key not in user_data or not isinstance(user_data[key][0], Stream):
-        stream = Stream()
-        user_data[key] = (stream, None)
-    else:
-        stream = user_data[key][0]
+
+    if key not in user_data:
+        user_data[key] = (Stream(), None)
+
+    stream = user_data[key][0]
+    millisecondsTime, sequenceNumber = entry_id.split('-')
+    if stream.entries.empty():
+        last_millisecondsTime, last_sequenceNumber = 0, 0
+    else: 
+        last_millisecondsTime, last_sequenceNumber = stream.entries[-1][0].split('-')
+
+    if millisecondsTime < last_millisecondsTime:
+        connection.sendall(f"-ERR The ID specified in XADD must be greater than 0-0\r\n".encode())
+        return
+    elif millisecondsTime == last_millisecondsTime:
+        if sequenceNumber <= last_sequenceNumber:
+            connection.sendall(f"-ERR The ID specified in XADD must be greater than 0-0\r\n".encode())
+            return
+    
     stream.entries.append((entry_id, field_values))
     connection.sendall(f"${len(entry_id)}\r\n{entry_id}\r\n".encode())
 
