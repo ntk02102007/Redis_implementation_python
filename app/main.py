@@ -337,7 +337,10 @@ def handle_client(connection, address, user_data):
                     conn_state['in_transaction'] = True
                     connection.sendall(b'+OK\r\n')
                 continue
-
+            if command == 'UNWATCH':
+                connection.sendall(b'+OK\r\n')
+                conn_state['watched_keys'] = set()
+                continue
             if command == 'WATCH':
                 if conn_state['in_transaction']:
                     connection.sendall(b"-ERR WATCH inside MULTI is not allowed\r\n")
