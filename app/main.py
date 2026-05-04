@@ -81,7 +81,7 @@ def handle_xadd(connection, parts, user_data):
     key = parts[4]
     entry_id = parts[6]
 
-    if key in user_data and not isinstance(user_data[key][0], Stream):
+    if not isinstance(user_data[key][0], Stream):
         return
 
     field_values = []
@@ -132,6 +132,46 @@ def handle_xadd(connection, parts, user_data):
     user_data[key][0].entries.append((entry_id, field_values))
     connection.sendall(f"${len(entry_id)}\r\n{entry_id}\r\n".encode())
 
+def parse_stream_id(id_str, is_end=False):
+    if id_str == '-':
+        return (0, 0)
+    if id_str == '+':
+        return (float('inf'), float('inf'))
+    if '-' in id_str:
+        ms, seq = id_str.split('-')
+        return (int(ms), int(seq))
+    return (int(id_str), float('inf') if is_end else 0)
+
+
+def handle_xrange(connection, parts, user_data):
+    key = parts[4]
+    start = parts[6]
+    end = parts[8]
+
+    if key not in user_data:
+        connection.sendall(b"*0\r\n")
+        return
+
+    stream = user_data[key][0]
+    start_tuple = parse_stream_id(start)
+    end_tuple = parse_stream_id(end, is_end=True)
+
+    matching = [
+        (eid, fv) for eid, fv in stream.entries
+        if start_tuple <= (int(eid.split('-')[0]), int(eid.split('-')[1])) <= end_tuple
+    ]
+
+    response = f"*{len(matching)}\r\n"
+    for entry_id, field_values in matching:
+        response += f"*2\r\n${len(entry_id)}\r\n{entry_id}\r\n"
+        response += f"*{len(field_values) * 2}\r\n"
+        for field, value in field_values:
+            response += f"${len(field)}\r\n{field}\r\n${len(value)}\r\n{value}\r\n"
+
+    connection.sendall(response.encode())
+
+
+
 
 COMMAND_HANDLERS = {
     'PING': handle_ping,
@@ -140,6 +180,7 @@ COMMAND_HANDLERS = {
     'GET': handle_get,
     'TYPE': handle_type,
     'XADD': handle_xadd,
+    'XRANGE': handle_xrange,
 }
 
 
