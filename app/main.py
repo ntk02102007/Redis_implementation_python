@@ -98,17 +98,11 @@ def handle_xadd(connection, parts, user_data):
         last_ms, last_seq = int(last_id.split('-')[0]), int(last_id.split('-')[1])
     else:
         last_ms, last_seq = 0, 0
-    timestamp = time.time()
 
     if ms_str == '*':
-        if timestamp < last_ms:
-            connection.sendall(b"-ERR The ID specified in XADD is equal or smaller than the target stream top item\r\n")
-            return
-        elif timestamp == last_ms:
-            seq = last_seq + 1
-        else:
-            seq = 0
-        entry_id = f"{timestamp}-{seq}"
+        ms = int(time.time() * 1000)
+        seq = last_seq + 1 if ms == last_ms else 0
+        entry_id = f"{ms}-{seq}"
     elif seq_str == '*':
         ms = int(ms_str)
         if ms < last_ms:
@@ -120,6 +114,7 @@ def handle_xadd(connection, parts, user_data):
             seq = 1 if ms == 0 else 0
         entry_id = f"{ms}-{seq}"
     else:
+        ms = int(ms_str)
         seq = int(seq_str)
         if ms < last_ms or (ms == last_ms and seq <= last_seq):
             if ms == 0 and seq == 0:
