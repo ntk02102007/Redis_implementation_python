@@ -345,7 +345,7 @@ def handle_client(connection, address, user_data):
                     watchers = user_data['__watchers__'].get(key, [])
                     if conn_state in watchers:
                         watchers.remove(conn_state)
-                        continue
+                continue
             if command == 'WATCH':
                 if conn_state['in_transaction']:
                     connection.sendall(b"-ERR WATCH inside MULTI is not allowed\r\n")
