@@ -54,6 +54,9 @@ def handle_get(connection, parts, user_data):
         connection.sendall(b"$-1\r\n")
         return
     value, expiry = user_data[key]
+    if not isinstance(value, str):
+        connection.sendall(b"-WRONGTYPE Operation against a key holding the wrong kind of value\r\n")
+        return
     if expiry is not None and time.time() > expiry:
         del user_data[key]
         connection.sendall(b"$-1\r\n")
@@ -89,25 +92,29 @@ def handle_xadd(connection, parts, user_data):
             field_values.append((parts[i], parts[i + 2]))
         i += 4
 
+    ms, seq = int(entry_id.split('-')[0]), int(entry_id.split('-')[1])
+
+    if key in user_data:
+        existing = user_data[key][0]
+        if existing.entries:
+            last_id = existing.entries[-1][0]
+            last_ms, last_seq = int(last_id.split('-')[0]), int(last_id.split('-')[1])
+        else:
+            last_ms, last_seq = 0, 0
+    else:
+        last_ms, last_seq = 0, 0
+
+    if ms < last_ms or (ms == last_ms and seq <= last_seq):
+        if last_ms == 0 and last_seq == 0:
+            connection.sendall(b"-ERR The ID specified in XADD must be greater than 0-0\r\n")
+        else:
+            connection.sendall(b"-ERR The ID specified in XADD is equal or smaller than the target stream top item\r\n")
+        return
+
     if key not in user_data:
         user_data[key] = (Stream(), None)
 
-    stream = user_data[key][0]
-    millisecondsTime, sequenceNumber = entry_id.split('-')
-    if not stream.entries:
-        last_millisecondsTime, last_sequenceNumber = 0, 0
-    else: 
-        last_millisecondsTime, last_sequenceNumber = stream.entries[-1][0].split('-')
-
-    if millisecondsTime < last_millisecondsTime:
-        connection.sendall(f"-ERR The ID specified in XADD must be greater than 0-0\r\n".encode())
-        return
-    elif millisecondsTime == last_millisecondsTime:
-        if sequenceNumber <= last_sequenceNumber:
-            connection.sendall(f"-ERR The ID specified in XADD must be greater than 0-0\r\n".encode())
-            return
-    
-    stream.entries.append((entry_id, field_values))
+    user_data[key][0].entries.append((entry_id, field_values))
     connection.sendall(f"${len(entry_id)}\r\n{entry_id}\r\n".encode())
 
 
