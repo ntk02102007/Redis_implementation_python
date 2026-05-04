@@ -302,6 +302,10 @@ def handle_multi(connection, parts, user_data):
         command = parts[2].upper()
         if command == 'EXEC':
             break
+        if command == 'DISCARD':
+            q = []
+            connection.sendall(b'+OK\r\n')
+            return
         q.append(parts)
         connection.sendall(b'+QUEUED\r\n')
     connection.sendall(f'*{len(q)}\r\n'.encode())
@@ -312,10 +316,11 @@ def handle_multi(connection, parts, user_data):
             handler(connection, parts, user_data)
 
 
-def handle_exec(connection, _parts, _user_data):
+def handle_exec(connection, parts, user_data):
     connection.sendall(b"-ERR EXEC without MULTI\r\n")
 
-
+def handle_discard(connection, parts, user_data):
+    connection.sendall(b"-ERR DISCARD without MULTI\r\n")
 COMMAND_HANDLERS = {
     'PING': handle_ping,
     'ECHO': handle_echo,
@@ -328,6 +333,8 @@ COMMAND_HANDLERS = {
     'INCR': handle_incr,
     'MULTI': handle_multi,
     'EXEC': handle_exec,
+    'DISCARD': handle_discard,
+
 }
 
 
