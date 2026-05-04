@@ -81,7 +81,8 @@ def handle_xadd(connection, parts, user_data):
     key = parts[4]
     entry_id = parts[6]
 
-    if not isinstance(user_data[key][0], Stream):
+    if key in user_data and not isinstance(user_data[key][0], Stream):
+        connection.sendall(b"-WRONGTYPE Operation against a key holding the wrong kind of value\r\n")
         return
 
     field_values = []
