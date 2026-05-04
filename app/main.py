@@ -184,7 +184,7 @@ def handle_xread(connection, parts, user_data):
             keys.append(part)
 
     response = f"*{len(keys)}\r\n"
-    for key in keys:
+    for key, start_id in zip(keys, start_ids):
         if key not in user_data:
             response += f"*-1\r\n"
             continue
