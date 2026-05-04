@@ -275,10 +275,23 @@ def handle_xread(connection, parts, user_data):
 
 def handle_incr(connection, parts, user_data):
     key = parts[4]
+    if key not in user_data:
+        user_data[key] = ('1', None)
+        connection.sendall(b':1\r\n')
+        return
     value, expiry = user_data[key]
-    value = str(int(value) + 1)
-    user_data[key] = (value , expiry)
-    connection.sendall(f':{value + 1}\r\n'.encode())
+    if expiry is not None and time.time() > expiry:
+        del user_data[key]
+        user_data[key] = ('1', None)
+        connection.sendall(b':1\r\n')
+        return
+    try:
+        new_value = int(value) + 1
+    except ValueError:
+        connection.sendall(b"-ERR value is not an integer or out of range\r\n")
+        return
+    user_data[key] = (str(new_value), expiry)
+    connection.sendall(f':{new_value}\r\n'.encode())
 
 COMMAND_HANDLERS = {
     'PING': handle_ping,
