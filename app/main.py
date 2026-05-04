@@ -396,8 +396,6 @@ def handle_client(connection, address, user_data):
             handler = COMMAND_HANDLERS.get(command)
             if handler:
                 handler(connection, parts, user_data)
-                if command in WRITE_COMMANDS:
-                    notify_watchers(parts[4], user_data)
     finally:
         connection.close()
         print(f"Disconnected from {address}")
