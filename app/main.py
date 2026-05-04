@@ -340,6 +340,7 @@ def handle_client(connection, address, user_data):
             if command == 'UNWATCH':
                 connection.sendall(b'+OK\r\n')
                 conn_state['watched_keys'] = set()
+                user_data['__watchers__'] = None
                 continue
             if command == 'WATCH':
                 if conn_state['in_transaction']:
@@ -392,11 +393,7 @@ def handle_client(connection, address, user_data):
                 connection.sendall(b'+QUEUED\r\n')
                 continue
 
-            handler = COMMAND_HANDLERS.get(command)
-            if handler:
-                handler(connection, parts, user_data)
-                if command in WRITE_COMMANDS:
-                    notify_watchers(parts[4], user_data)
+
     finally:
         connection.close()
         print(f"Disconnected from {address}")
