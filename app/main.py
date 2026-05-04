@@ -301,6 +301,7 @@ def handle_multi(connection, parts, user_data):
         parts = data.split('\r\n')
         command = parts[2].upper()
         if command == 'EXEC':
+            connection.sendall(b'+OK\r\n')
             break
         q.append(parts)
         connection.sendall(b'+QUEUED\r\n')
