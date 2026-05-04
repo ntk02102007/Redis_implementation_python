@@ -154,7 +154,10 @@ def handle_xrange(connection, parts, user_data):
         return
 
     stream = user_data[key][0]
-    start_tuple = parse_stream_id(start)
+    if start == '-':
+        start_tuple = (0, 0)
+    else:
+        start_tuple = parse_stream_id(start)
     end_tuple = parse_stream_id(end, is_end=True)
 
     matching = [
