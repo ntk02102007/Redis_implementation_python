@@ -219,6 +219,18 @@ def handle_xread_block(connection, parts, user_data):
 
     deadline = time.time() + timeout_ms / 1000 if timeout_ms > 0 else None
 
+    # Resolve '$' to the current last entry ID before blocking
+    resolved_start_ids = []
+    for key, start_id in zip(keys, start_ids):
+        if start_id == '$':
+            if key in user_data and user_data[key][0].entries:
+                resolved_start_ids.append(user_data[key][0].entries[-1][0])
+            else:
+                resolved_start_ids.append('0-0')
+        else:
+            resolved_start_ids.append(start_id)
+    start_ids = resolved_start_ids
+
     while True:
         results = []
         for key, start_id in zip(keys, start_ids):
