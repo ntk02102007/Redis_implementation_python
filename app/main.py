@@ -175,33 +175,39 @@ def handle_xrange(connection, parts, user_data):
 def handle_xread(connection, parts, user_data):
     # XREAD STREAMS <key> <id>
     # parts: [count, $5, XREAD, $7, STREAMS, $len, key, $len, id, ...]
-    key = parts[6]
-    start_id = parts[8]
+    keys = []
+    start_ids = []
+    for part in parts:
+        if '-' in part:
+            start_ids.append(part)
+        else:
+            keys.append(part)
 
-    if key not in user_data:
-        connection.sendall(b"*-1\r\n")
-        return
+    response = f"*{len(keys)}\r\n"
+    for key in keys:
+        if key not in user_data:
+            response += f"*-1\r\n"
+            continue
 
-    stream = user_data[key][0]
-    start_tuple = parse_stream_id(start_id)
+        stream = user_data[key][0]
+        start_tuple = parse_stream_id(start_id)
 
-    matching = [
-        (eid, fv) for eid, fv in stream.entries
-        if (int(eid.split('-')[0]), int(eid.split('-')[1])) > start_tuple
-    ]
+        matching = [
+            (eid, fv) for eid, fv in stream.entries
+            if (int(eid.split('-')[0]), int(eid.split('-')[1])) > start_tuple
+        ]
 
-    if not matching:
-        connection.sendall(b"*-1\r\n")
-        return
+        if not matching:
+            response += f"*-1\r\n"
+            continue
 
-    response = f"*1\r\n*2\r\n${len(key)}\r\n{key}\r\n"
-    response += f"*{len(matching)}\r\n"
-    for entry_id, field_values in matching:
-        response += f"*2\r\n${len(entry_id)}\r\n{entry_id}\r\n"
-        response += f"*{len(field_values) * 2}\r\n"
-        for field, value in field_values:
-            response += f"${len(field)}\r\n{field}\r\n${len(value)}\r\n{value}\r\n"
-
+        response += f"*1\r\n*2\r\n${len(key)}\r\n{key}\r\n"
+        response += f"*{len(matching)}\r\n"
+        for entry_id, field_values in matching:
+            response += f"*2\r\n${len(entry_id)}\r\n{entry_id}\r\n"
+            response += f"*{len(field_values) * 2}\r\n"
+            for field, value in field_values:
+                response += f"${len(field)}\r\n{field}\r\n${len(value)}\r\n{value}\r\n"
     connection.sendall(response.encode())
 
 
