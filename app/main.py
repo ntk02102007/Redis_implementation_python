@@ -82,7 +82,6 @@ def handle_xadd(connection, parts, user_data):
     entry_id = parts[6]
 
     if key in user_data and not isinstance(user_data[key][0], Stream):
-        connection.sendall(b"-WRONGTYPE Operation against a key holding the wrong kind of value\r\n")
         return
 
     field_values = []
@@ -92,24 +91,32 @@ def handle_xadd(connection, parts, user_data):
             field_values.append((parts[i], parts[i + 2]))
         i += 4
 
-    ms, seq = int(entry_id.split('-')[0]), int(entry_id.split('-')[1])
+    ms_str, seq_str = entry_id.split('-')
+    ms = int(ms_str)
 
-    if key in user_data:
-        existing = user_data[key][0]
-        if existing.entries:
-            last_id = existing.entries[-1][0]
-            last_ms, last_seq = int(last_id.split('-')[0]), int(last_id.split('-')[1])
-        else:
-            last_ms, last_seq = 0, 0
+    if key in user_data and user_data[key][0].entries:
+        last_id = user_data[key][0].entries[-1][0]
+        last_ms, last_seq = int(last_id.split('-')[0]), int(last_id.split('-')[1])
     else:
         last_ms, last_seq = 0, 0
 
-    if ms < last_ms or (ms == last_ms and seq <= last_seq):
-        if ms == 0 and seq == 0:
-            connection.sendall(b"-ERR The ID specified in XADD must be greater than 0-0\r\n")
-        else:
+    if seq_str == '*':
+        if ms < last_ms:
             connection.sendall(b"-ERR The ID specified in XADD is equal or smaller than the target stream top item\r\n")
-        return
+            return
+        elif ms == last_ms:
+            seq = last_seq + 1
+        else:
+            seq = 1 if ms == 0 else 0
+        entry_id = f"{ms}-{seq}"
+    else:
+        seq = int(seq_str)
+        if ms < last_ms or (ms == last_ms and seq <= last_seq):
+            if ms == 0 and seq == 0:
+                connection.sendall(b"-ERR The ID specified in XADD must be greater than 0-0\r\n")
+            else:
+                connection.sendall(b"-ERR The ID specified in XADD is equal or smaller than the target stream top item\r\n")
+            return
 
     if key not in user_data:
         user_data[key] = (Stream(), None)
