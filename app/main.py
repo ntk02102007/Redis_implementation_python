@@ -94,7 +94,7 @@ def handle_xadd(connection, parts, user_data):
 
     stream = user_data[key][0]
     millisecondsTime, sequenceNumber = entry_id.split('-')
-    if stream.entries.empty():
+    if not stream.entries:
         last_millisecondsTime, last_sequenceNumber = 0, 0
     else: 
         last_millisecondsTime, last_sequenceNumber = stream.entries[-1][0].split('-')
