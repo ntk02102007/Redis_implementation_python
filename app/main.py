@@ -295,6 +295,22 @@ def handle_incr(connection, parts, user_data):
 
 def handle_multi(connection, parts, user_data):
     connection.sendall(b'+OK\r\n')
+    q = []
+    while True:
+        data = connection.recv(1024).decode()
+        parts = data.split('\r\n')
+        command = parts[2].upper()
+        if command == 'EXEC':
+            break
+        q.append(parts)
+        connection.sendall(b'+QUEUED\r\n')
+    for parts in q:
+        command = parts[2].upper()
+        handler = COMMAND_HANDLERS.get(command)
+        if handler:
+            handler(connection, parts, user_data)
+    
+
 COMMAND_HANDLERS = {
     'PING': handle_ping,
     'ECHO': handle_echo,
