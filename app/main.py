@@ -344,7 +344,7 @@ def handle_client(connection, address, user_data):
                     connection.sendall(f'*{len(conn_state["queue"])}\r\n'.encode())
                     for q_parts in conn_state['queue']:
                         if q_parts[4] in conn_state['watched_keys']:
-                            connection.sendall(b'*-1\r\n')
+                            connection.sendall(f'*-1\r\n'.encode())
                             break
                         q_handler = COMMAND_HANDLERS.get(q_parts[2].upper())
                         if q_handler:
