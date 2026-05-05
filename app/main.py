@@ -422,6 +422,7 @@ def main():
     port = 6379
     args = sys.argv[1:]
     role = "master"
+    leader_port = -1
     if '--port' in args:
         port = int(args[args.index('--port') + 1])
     if '--replicaof' in args:
