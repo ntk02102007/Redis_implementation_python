@@ -294,10 +294,13 @@ def handle_incr(connection, parts, user_data):
     connection.sendall(f':{new_value}\r\n'.encode())
 
 def handle_info(connection, parts, user_data):
-    role = "role:" + f"{user_data['__info__']['role']}"
-    master_replid = "master_replid" + f"{user_data['__info__']['master_replid']}"
-    master_repl_offset = "master_repl_offset" + f"{user_data['__info__']['master_repl_offset']}"
-    connection.sendall(f'${len(role)}\r\n{role}\r\n{len(master_replid)}\r\n{master_replid}\r\n{len(master_repl_offset)}\r\n{master_repl_offset}\r\n'.encode())
+    info = user_data['__info__']
+    body = (
+        f"role:{info['role']}\r\n"
+        f"master_replid:{info['master_replid']}\r\n"
+        f"master_repl_offset:{info['master_repl_offset']}\r\n"
+    )
+    connection.sendall(f"${len(body)}\r\n{body}\r\n".encode())
 
 COMMAND_HANDLERS = {
     'PING': handle_ping,
