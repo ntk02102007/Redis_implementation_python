@@ -305,10 +305,17 @@ def handle_info(connection, parts, user_data):
 def handle_replconf(connection, parts, user_data):
     connection.sendall(b'+OK\r\n')
 
+EMPTY_RDB = bytes.fromhex(
+    '524544495330303131fa0972656469732d76657205372e322e30'
+    'fa0a72656469732d62697473c040fa056374696d65c26d08bc65'
+    'fa08757365642d6d656dc2b0c41000fa08616f662d62617365c0'
+    '00fff06e3bfec0ff5aa2'
+)
+
 def handle_psync(connection, parts, user_data):
-    connection.sendall(b"+FULLRESYNC 8371b4fb1155b71f4a04d3e1bc3e18c4a990aeeb 0\r\n")
-    empty_rdb_file = "UkVESVMwMDEx+glyZWRpcy12ZXIFNy4yLjD6CnJlZGlzLWJpdHPAQPoFY3RpbWXCbQi8ZfoIdXNlZC1tZW3CsMQQAPoIYW9mLWJhc2XAAP/wbjv+wP9aog=="
-    connection.sendall(f"${len(empty_rdb_file)}\r\n{empty_rdb_file}".encode())
+    replid = user_data['__info__']['master_replid']
+    connection.sendall(f"+FULLRESYNC {replid} 0\r\n".encode())
+    connection.sendall(f"${len(EMPTY_RDB)}\r\n".encode() + EMPTY_RDB)
 COMMAND_HANDLERS = {
     'PING': handle_ping,
     'ECHO': handle_echo,
