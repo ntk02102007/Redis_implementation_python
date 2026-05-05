@@ -437,7 +437,7 @@ def main():
         idx = args.index('--replicaof')
         role = "slave"
         leader_host = args[idx + 1]
-        leader_port = int(args[idx + 2])
+        leader_port = int(leader_port)
     print("Server starting...")
     server_socket = socket.create_server(("localhost", port))
     user_data = {
