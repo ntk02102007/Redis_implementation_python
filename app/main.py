@@ -340,9 +340,11 @@ def on_watch(connection, parts, conn_state, user_data):
     if conn_state['in_transaction']:
         connection.sendall(b"-ERR WATCH inside MULTI is not allowed\r\n")
     else:
-        key = parts[4]
-        conn_state['watched_keys'].add(key)
-        user_data['__watchers__'].setdefault(key, []).append(conn_state)
+        num_keys = int(parts[0][1:]) - 1  # total args minus WATCH itself
+        keys = [parts[4 + i * 2] for i in range(num_keys)]
+        for key in keys:
+            conn_state['watched_keys'].add(key)
+            user_data['__watchers__'].setdefault(key, []).append(conn_state)
         connection.sendall(b'+OK\r\n')
 
 
