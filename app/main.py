@@ -436,8 +436,9 @@ def main():
     if '--replicaof' in args:
         idx = args.index('--replicaof')
         role = "slave"
-        leader_host = args[idx + 1]
-        leader_port = int(leader_port)
+        replicaof_parts = args[idx + 1].split(' ')
+        leader_host = replicaof_parts[0]
+        leader_port = int(replicaof_parts[1])
     print("Server starting...")
     server_socket = socket.create_server(("localhost", port))
     user_data = {
