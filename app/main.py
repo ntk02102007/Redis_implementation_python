@@ -293,6 +293,8 @@ def handle_incr(connection, parts, user_data):
     user_data[key] = (str(new_value), expiry)
     connection.sendall(f':{new_value}\r\n'.encode())
 
+def handle_info(connection, parts, user_data):
+    connection.sendall(b'$11\r\nrole:master\r\n')
 COMMAND_HANDLERS = {
     'PING': handle_ping,
     'ECHO': handle_echo,
@@ -303,6 +305,7 @@ COMMAND_HANDLERS = {
     'XRANGE': handle_xrange,
     'XREAD': handle_xread,
     'INCR': handle_incr,
+    'INFO': handle_info,
 }
 
 
