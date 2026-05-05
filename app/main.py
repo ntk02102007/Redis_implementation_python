@@ -308,7 +308,7 @@ def handle_replconf(connection, parts, user_data):
 def handle_psync(connection, parts, user_data):
     connection.sendall(b"+FULLRESYNC 8371b4fb1155b71f4a04d3e1bc3e18c4a990aeeb 0\r\n")
     empty_rdb_file = "UkVESVMwMDEx+glyZWRpcy12ZXIFNy4yLjD6CnJlZGlzLWJpdHPAQPoFY3RpbWXCbQi8ZfoIdXNlZC1tZW3CsMQQAPoIYW9mLWJhc2XAAP/wbjv+wP9aog=="
-    connection.sendall(f"${len(empty_rdb_file)}\r\n{empty_rdb_file}")
+    connection.sendall(f"${len(empty_rdb_file)}\r\n{empty_rdb_file}".encode())
 COMMAND_HANDLERS = {
     'PING': handle_ping,
     'ECHO': handle_echo,
