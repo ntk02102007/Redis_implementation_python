@@ -294,7 +294,8 @@ def handle_incr(connection, parts, user_data):
     connection.sendall(f':{new_value}\r\n'.encode())
 
 def handle_info(connection, parts, user_data):
-    connection.sendall(f'$11\r\nrole:{user_data['__info__']['role']}\r\n'.encode())
+    res = "role:" + f"{user_data['__info__']['role']}"
+    connection.sendall(f'${len(res)}\r\n{res}\r\n'.encode())
 
 COMMAND_HANDLERS = {
     'PING': handle_ping,
