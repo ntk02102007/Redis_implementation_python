@@ -457,8 +457,12 @@ def main():
     if leader_port != -1:
         replica_socket = socket.create_connection((leader_host, leader_port))
         replica_socket.sendall(b"*1\r\n$4\r\nPING\r\n")
-        replica_socket.sendall(f"*3\r\n$8\r\nREPLCONF\r\n$14\r\nlistening-port\r\n$4\r\n{port}\r\n".encode())
+        replica_socket.recv(1024)  # read +PONG
+        port_str = str(port)
+        replica_socket.sendall(f"*3\r\n$8\r\nREPLCONF\r\n$14\r\nlistening-port\r\n${len(port_str)}\r\n{port_str}\r\n".encode())
+        replica_socket.recv(1024)  # read +OK
         replica_socket.sendall(b"*3\r\n$8\r\nREPLCONF\r\n$4\r\ncapa\r\n$6\r\npsync2\r\n")
+        replica_socket.recv(1024)  # read +OK
         user_data['__info__']['replica_socket'] = replica_socket
     while True:
         connection, address = server_socket.accept()
