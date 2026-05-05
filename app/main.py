@@ -411,7 +411,8 @@ def handle_client(connection, address, user_data):
     conn_state = {'in_transaction': False, 'queue': [], 'watched_keys': set(), 'dirty': False}
     try:
         while True:
-            data = connection.recv(1024).decode()
+            raw_data = connection.recv(1024).decode()
+            data = raw_data.decode()
             if not data:
                 break
             parts = data.split('\r\n')
@@ -437,7 +438,7 @@ def handle_client(connection, address, user_data):
                 if command in WRITE_COMMANDS:
                     for replica in user_data['__replicas__']:
                         try:
-                            replica.sendall(data)
+                            replica.sendall(raw_data)
                         except:
                             user_data['__replicas__'].remove(replica)
                     notify_watchers(parts[4], user_data)
