@@ -1,7 +1,7 @@
 import socket
 import threading
 import time
-
+import sys
 
 class Stream:
     def __init__(self):
@@ -414,8 +414,12 @@ def handle_client(connection, address, user_data):
 
 
 def main():
+    port = 6379
+    args = sys.argv[1:]
+    if '--port' in args:
+        port = int(args[args.index('--port') + 1])
     print("Server starting...")
-    server_socket = socket.create_server(("localhost", 6379))
+    server_socket = socket.create_server(("localhost", port))
     user_data = {'__watchers__': {}}
     while True:
         connection, address = server_socket.accept()
