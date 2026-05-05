@@ -411,7 +411,7 @@ def handle_client(connection, address, user_data):
     conn_state = {'in_transaction': False, 'queue': [], 'watched_keys': set(), 'dirty': False}
     try:
         while True:
-            raw_data = connection.recv(1024).decode()
+            raw_data = connection.recv(1024)
             data = raw_data.decode()
             if not data:
                 break
