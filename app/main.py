@@ -294,7 +294,8 @@ def handle_incr(connection, parts, user_data):
     connection.sendall(f':{new_value}\r\n'.encode())
 
 def handle_info(connection, parts, user_data):
-    connection.sendall(b'$11\r\nrole:master\r\n')
+    connection.sendall(f'$11\r\nrole:{user_data['__info__']['role']}\r\n'.encode())
+
 COMMAND_HANDLERS = {
     'PING': handle_ping,
     'ECHO': handle_echo,
@@ -419,11 +420,18 @@ def handle_client(connection, address, user_data):
 def main():
     port = 6379
     args = sys.argv[1:]
+    role = "master"
     if '--port' in args:
         port = int(args[args.index('--port') + 1])
+    if '--replicaof' in args:
+        role = "slave"
+        leader_port = int(args[args.index('--replicaof') + 1].strip('"').split(" ")[1])
     print("Server starting...")
     server_socket = socket.create_server(("localhost", port))
     user_data = {'__watchers__': {}}
+    user_data = {'__info__': {}}
+    user_data['__info__']['role'] = role
+    user_data['__info__']['leader_port'] = leader_port
     while True:
         connection, address = server_socket.accept()
         thread = threading.Thread(
