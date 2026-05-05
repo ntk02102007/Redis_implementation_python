@@ -316,6 +316,8 @@ def handle_psync(connection, parts, user_data):
     replid = user_data['__info__']['master_replid']
     connection.sendall(f"+FULLRESYNC {replid} 0\r\n".encode())
     connection.sendall(f"${len(EMPTY_RDB)}\r\n".encode() + EMPTY_RDB)
+    user_data['__replicas__'].append(connection)
+
 COMMAND_HANDLERS = {
     'PING': handle_ping,
     'ECHO': handle_echo,
@@ -433,6 +435,11 @@ def handle_client(connection, address, user_data):
                 if handler:
                     handler(connection, parts, user_data)
                 if command in WRITE_COMMANDS:
+                    for replica in user_data['__replicas__']:
+                        try:
+                            replica.sendall(data)
+                        except:
+                            user_data['__replicas__'].remove(replica)
                     notify_watchers(parts[4], user_data)
     finally:
         connection.close()
@@ -459,6 +466,7 @@ def main():
     server_socket = socket.create_server(("localhost", port))
     user_data = {
         '__watchers__': {},
+        '__replicas__': [],
         '__info__': {
             'role': role,
             'leader_host': leader_host,
