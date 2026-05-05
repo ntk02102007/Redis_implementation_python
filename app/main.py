@@ -294,8 +294,10 @@ def handle_incr(connection, parts, user_data):
     connection.sendall(f':{new_value}\r\n'.encode())
 
 def handle_info(connection, parts, user_data):
-    res = "role:" + f"{user_data['__info__']['role']}"
-    connection.sendall(f'${len(res)}\r\n{res}\r\n'.encode())
+    role = "role:" + f"{user_data['__info__']['role']}"
+    master_replid = "master_replid" + f"{user_data['__info__']['master_replid']}"
+    master_repl_offset = "master_repl_offset" + f"{user_data['__info__']['master_repl_offset']}"
+    connection.sendall(f'${len(role)}\r\n{role}\r\n{len(master_replid)}\r\n{master_replid}\r\n{len(master_repl_offset)}\r\n{master_repl_offset}\r\n'.encode())
 
 COMMAND_HANDLERS = {
     'PING': handle_ping,
@@ -423,6 +425,8 @@ def main():
     args = sys.argv[1:]
     role = "master"
     leader_port = -1
+    master_replid = "8371b4fb1155b71f4a04d3e1bc3e18c4a990aeeb"
+    master_repl_offset = 0
     if '--port' in args:
         port = int(args[args.index('--port') + 1])
     if '--replicaof' in args:
@@ -432,7 +436,11 @@ def main():
     server_socket = socket.create_server(("localhost", port))
     user_data = {
         '__watchers__': {},
-        '__info__': {'role': role, 'leader_port': leader_port},
+        '__info__': {'role': role, 
+                     'leader_port': leader_port, 
+                     'master_replid': master_replid, 
+                     'master_repl_offset' : master_repl_offset
+                     },
     }
     while True:
         connection, address = server_socket.accept()
