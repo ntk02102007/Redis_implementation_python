@@ -306,7 +306,7 @@ def handle_replconf(connection, parts, user_data):
     connection.sendall(b'+OK\r\n')
 
 def handle_psync(connection, parts, user_data):
-    connection.sendall(b'+FULLRESYNC <REPL_ID> 0\r\n')
+    connection.sendall(b"+FULLRESYNC 8371b4fb1155b71f4a04d3e1bc3e18c4a990aeeb 0\r\n")
 COMMAND_HANDLERS = {
     'PING': handle_ping,
     'ECHO': handle_echo,
