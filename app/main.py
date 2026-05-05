@@ -427,27 +427,33 @@ def main():
     port = 6379
     args = sys.argv[1:]
     role = "master"
+    leader_host = None
     leader_port = -1
     master_replid = "8371b4fb1155b71f4a04d3e1bc3e18c4a990aeeb"
     master_repl_offset = 0
     if '--port' in args:
         port = int(args[args.index('--port') + 1])
     if '--replicaof' in args:
+        idx = args.index('--replicaof')
         role = "slave"
-        leader_port = int(args[args.index('--replicaof') + 1].strip('"').split(" ")[1])
+        leader_host = args[idx + 1]
+        leader_port = int(args[idx + 2])
     print("Server starting...")
     server_socket = socket.create_server(("localhost", port))
     user_data = {
         '__watchers__': {},
-        '__info__': {'role': role, 
-                     'leader_port': leader_port, 
-                     'master_replid': master_replid, 
-                     'master_repl_offset' : master_repl_offset
-                     },
+        '__info__': {
+            'role': role,
+            'leader_host': leader_host,
+            'leader_port': leader_port,
+            'master_replid': master_replid,
+            'master_repl_offset': master_repl_offset,
+        },
     }
     if leader_port != -1:
-        server_socket.connect(('localhost', leader_port))
-        server_socket.sendall(b"*1\r\n$4\r\nPING\r\n")
+        replica_socket = socket.create_connection((leader_host, leader_port))
+        replica_socket.sendall(b"*1\r\n$4\r\nPING\r\n")
+        user_data['__info__']['replica_socket'] = replica_socket
     while True:
         connection, address = server_socket.accept()
         thread = threading.Thread(
