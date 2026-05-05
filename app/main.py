@@ -380,7 +380,7 @@ def on_discard(connection, conn_state, user_data):
         conn_state['in_transaction'] = False
         conn_state['queue'] = []
         connection.sendall(b'+OK\r\n')
-    clear_watches(conn_state, user_data)
+        clear_watches(conn_state, user_data)
 
 
 def handle_client(connection, address, user_data):
@@ -430,10 +430,10 @@ def main():
         leader_port = int(args[args.index('--replicaof') + 1].strip('"').split(" ")[1])
     print("Server starting...")
     server_socket = socket.create_server(("localhost", port))
-    user_data = {'__watchers__': {}}
-    user_data = {'__info__': {}}
-    user_data['__info__']['role'] = role
-    user_data['__info__']['leader_port'] = leader_port
+    user_data = {
+        '__watchers__': {},
+        '__info__': {'role': role, 'leader_port': leader_port},
+    }
     while True:
         connection, address = server_socket.accept()
         thread = threading.Thread(
