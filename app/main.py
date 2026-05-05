@@ -304,6 +304,9 @@ def handle_info(connection, parts, user_data):
 
 def handle_replconf(connection, parts, user_data):
     connection.sendall('b+OK\r\n')
+
+def handle_psync(connection, parts, user_data):
+    connection.sendall(b'+FULLRESYNC <REPL_ID> 0\r\n')
 COMMAND_HANDLERS = {
     'PING': handle_ping,
     'ECHO': handle_echo,
@@ -316,6 +319,7 @@ COMMAND_HANDLERS = {
     'INCR': handle_incr,
     'INFO': handle_info,
     'REPLCONF': handle_replconf,
+    'PSYNC': handle_psync,
 }
 
 
@@ -463,6 +467,8 @@ def main():
         replica_socket.recv(1024)  # read +OK
         replica_socket.sendall(b"*3\r\n$8\r\nREPLCONF\r\n$4\r\ncapa\r\n$6\r\npsync2\r\n")
         replica_socket.recv(1024)  # read +OK
+        replica_socket.sendall(b"*3\r\n$5\r\nPSYNC\r\n$1\r\n?\r\n$2\r\n-1\r\n")
+        replica_socket.recv(1024)
         user_data['__info__']['replica_socket'] = replica_socket
     while True:
         connection, address = server_socket.accept()
