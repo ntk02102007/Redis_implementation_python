@@ -303,7 +303,7 @@ def handle_info(connection, parts, user_data):
     connection.sendall(f"${len(body)}\r\n{body}\r\n".encode())
 
 def handle_replconf(connection, parts, user_data):
-    connection.sendall('b+OK\r\n')
+    connection.sendall(b'+OK\r\n')
 
 def handle_psync(connection, parts, user_data):
     connection.sendall(b'+FULLRESYNC <REPL_ID> 0\r\n')
