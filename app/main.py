@@ -368,13 +368,14 @@ def on_exec(connection, conn_state, user_data):
     clear_watches(conn_state, user_data)
 
 
-def on_discard(connection, conn_state):
+def on_discard(connection, conn_state, user_data):
     if not conn_state['in_transaction']:
         connection.sendall(b"-ERR DISCARD without MULTI\r\n")
     else:
         conn_state['in_transaction'] = False
         conn_state['queue'] = []
         connection.sendall(b'+OK\r\n')
+    clear_watches(conn_state, user_data)
 
 
 def handle_client(connection, address, user_data):
@@ -397,7 +398,7 @@ def handle_client(connection, address, user_data):
             elif command == 'EXEC':
                 on_exec(connection, conn_state, user_data)
             elif command == 'DISCARD':
-                on_discard(connection, conn_state)
+                on_discard(connection, conn_state, user_data)
             elif conn_state['in_transaction']:
                 conn_state['queue'].append(parts)
                 connection.sendall(b'+QUEUED\r\n')
