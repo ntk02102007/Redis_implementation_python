@@ -445,6 +445,9 @@ def main():
                      'master_repl_offset' : master_repl_offset
                      },
     }
+    if leader_port != -1:
+        server_socket.connect(('localhost', leader_port))
+        server_socket.sendall(b"*1\r\n$4\r\nPING\r\n")
     while True:
         connection, address = server_socket.accept()
         thread = threading.Thread(
