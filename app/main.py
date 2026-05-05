@@ -302,6 +302,8 @@ def handle_info(connection, parts, user_data):
     )
     connection.sendall(f"${len(body)}\r\n{body}\r\n".encode())
 
+def handle_replconf(connection, parts, user_data):
+    connection.sendall('b+OK\r\n')
 COMMAND_HANDLERS = {
     'PING': handle_ping,
     'ECHO': handle_echo,
@@ -313,6 +315,7 @@ COMMAND_HANDLERS = {
     'XREAD': handle_xread,
     'INCR': handle_incr,
     'INFO': handle_info,
+    'REPLCONF': handle_replconf,
 }
 
 
